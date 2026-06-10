@@ -1,0 +1,146 @@
+Analyze the whole project first before making changes.
+
+I need you to fix the notification and alert architecture properly, not with a temporary patch.
+
+Project context:
+This is a NOC monitoring application. The backend runs monitoring sweeps, checks sites, stores site status, and broadcasts events to the frontend.
+
+Main files to inspect:
+
+* artifacts/api-server/src/monitoring/engine.ts
+* artifacts/api-server/src/routes/notifications.ts
+* artifacts/api-server/src/services/important-alerts.ts
+* artifacts/api-server/src/monitoring/alerts.ts
+* artifacts/noc-monitor/src/pages/dashboard.tsx
+* any settings schema/routes related to browser notifications and Nextcloud Talk
+
+TASK 1 — Fix Browser Notifications per-site Down after sweep
+
+Required behavior:
+
+After every completed monitoring sweep:
+
+1. Find every site that is currently in Critical / Down state.
+
+Example:
+site1.com DOWN
+site2.com DOWN
+
+After the sweep finishes, send separate browser notification events:
+
+site1.com is down in this sweep
+
+site2.com is down in this sweep
+
+Important:
+
+* One notification per down site.
+* Do not send only a summary.
+* Do not send duplicate notifications.
+* The notification must happen after the sweep is completed, not during individual checks.
+* It must respect the Browser Notifications settings.
+* It must respect the "Sweep — Per-site Down" event type toggle.
+
+Trace the full flow:
+sweep completion
+→ confirmed down sites
+→ SSE/broadcast event
+→ frontend listener
+→ browser Notification API
+
+Fix any missing connection between backend SSE events and frontend browser notification handling.
+
+TASK 2 — Remove duplicated browser notification setting
+
+There is currently a duplicated feature:
+
+"Per-site sweep-end browser notification
+After each sweep, the server broadcasts a separate browser notification event for every site still down. Requires browser notifications enabled below."
+
+Remove this setting completely.
+
+The correct implementation should only use:
+
+"Sweep — Per-site Down"
+
+Do not leave dead code, unused state, unused UI controls, or unused backend configuration.
+
+TASK 3 — Fix Nextcloud Talk alert duplication
+
+Current situation:
+
+"Post-sweep down summary"
+
+already performs the same purpose as:
+
+"Per-site Down — Nextcloud Talk"
+
+Remove the duplicated Per-site Down option from Nextcloud settings.
+
+Keep only the correct summary behavior.
+
+Clean:
+
+* frontend settings UI
+* backend settings schema
+* API validation
+* stored configuration
+* unused handlers
+
+TASK 4 — Fix Product page failure alert (Nextcloud)
+
+The setting:
+
+"Product page failure alert"
+
+is currently broken and returns:
+
+502 Bad Gateway
+
+Fix it completely.
+
+Expected behavior:
+
+When product page checks fail:
+
+* create a proper alert event
+* send Nextcloud Talk notification if enabled
+* include:
+
+  * site name
+  * hostname
+  * failure reason
+  * sweep/check timestamp
+
+Make sure:
+
+* no unhandled exception
+* no missing payload fields
+* no invalid API response
+* proper error handling
+
+TASK 5 — Validate the whole notification pipeline
+
+After changes verify:
+
+Browser notifications:
+✓ Browser permission works
+✓ Event types are respected
+✓ One notification per down site after sweep
+✓ No duplicate notifications
+
+Nextcloud:
+✓ Sweep summary works
+✓ Duplicate option removed
+✓ Product failure alert works
+
+Code quality:
+
+* Remove dead code
+* Keep existing architecture
+* Do not create a second notification system
+* Reuse existing SSE/event infrastructure
+* Keep TypeScript types correct
+
+After editing:
+Run build for backend and frontend and fix all TypeScript/runtime errors.
